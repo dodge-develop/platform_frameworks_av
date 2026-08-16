@@ -4975,7 +4975,10 @@ status_t MixerThread::createAudioPatch_l(const struct audio_patch* patch,
         status = PlaybackThread::createAudioPatch_l(patch, handle);
     }
 
-    updateHalSupportedLatencyModes_l();
+    if ((mOutput->flags & AUDIO_OUTPUT_FLAG_SPATIALIZER) != 0 ||
+        supportsBluetoothVariableLatency()) {
+        updateHalSupportedLatencyModes_l();
+    }
     return status;
 }
 
@@ -5396,14 +5399,18 @@ void MixerThread::onFirstRef() {
 
     audio_utils::lock_guard _l(mutex());
     if (mOutput != nullptr && mOutput->stream != nullptr) {
-        status_t status = mOutput->stream->setLatencyModeCallback(this);
-        if (status != INVALID_OPERATION) {
-            updateHalSupportedLatencyModes_l();
+        const bool supportsBluetoothVariableLatency =
+                mOutput->audioHwDev->supportsBluetoothVariableLatency();
+        if ((mOutput->flags & AUDIO_OUTPUT_FLAG_SPATIALIZER) != 0 ||
+            supportsBluetoothVariableLatency) {
+            status_t status = mOutput->stream->setLatencyModeCallback(this);
+            if (status != INVALID_OPERATION) {
+                updateHalSupportedLatencyModes_l();
+            }
         }
         // Default to enabled if the HAL supports it. This can be changed by Audioflinger after
         // the thread construction according to AudioFlinger::mBluetoothLatencyModesEnabled
-        mBluetoothLatencyModesEnabled.store(
-                mOutput->audioHwDev->supportsBluetoothVariableLatency());
+        mBluetoothLatencyModesEnabled.store(supportsBluetoothVariableLatency);
     }
 }
 
